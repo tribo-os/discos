@@ -1,0 +1,7 @@
+{
+  "nome": "Discos",
+  "versao": "0.9.0-test",
+  "categoria": "Sistema",
+  "descricao": "gerenciamento de armazenamento, partições e análise de espaço.",
+  "licenca": "BSD-2-Clause"
+}
