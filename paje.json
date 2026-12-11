@@ -1,6 +1,6 @@
 {
   "modulo": "servidor.discos:router",
   "nome": "Discos",
-  "versao": "0.9.0-test",
+  "versao": "0.9.1-test",
   "icone": "icon.svg"
 }

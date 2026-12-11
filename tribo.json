@@ -3,7 +3,7 @@
   "uuid": "2dcf40fc-e359-4620-abee-5b001143aa4a",
   "id": "tribo-os--2dcf40fce3594620abee5b001143aa4a",
   "nome": "Discos",
-  "versao": "0.9.0-test",
+  "versao": "0.9.1-test",
   "categoria": "Sistema",
   "descricao": "gerenciamento de armazenamento, partições e análise de espaço.",
   "licenca": "BSD-2-Clause",
