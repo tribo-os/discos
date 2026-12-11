@@ -1,3 +1,4 @@
+import {globalEventBus} from '/paje-ui/js/core/EventBus.js';
 import '/paje-ui/js/components/PajeSymbol.js';
 import {translations} from './translations.js';
 const ORIGIN='http://127.0.0.1:8000', API=ORIGIN+'/api/apps/service-storage.manager';
@@ -117,7 +118,7 @@ function bindRadial(){
  document.querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>runScan(b.dataset.drill));
 }
 function cleanup(){return '<div class="card"><h3>'+esc(t('cleanupTitle'))+'</h3><p>'+esc(t('cleanupHelp'))+'</p><button class="paje-btn paje-btn-primary" id="clean-scan" '+(busy||!backend?'disabled':'')+'>'+esc(busy?t('analyzing'):t('cleanScan'))+'</button>'+(clean?'<div class="cleanup-list">'+clean.categories.map(c=>'<div><paje-symbol name="folder" size="20"></paje-symbol><span>'+esc(t(c.id))+'</span><strong>'+esc(c.available?size(c.size):t('unknown'))+'</strong>'+(c.partial?'<small>'+esc(t('partial'))+'</small>':'')+'</div>').join('')+'</div>':'')+'</div><div class="card"><button class="paje-btn" disabled><paje-symbol name="secure" size="16"></paje-symbol> '+esc(t('cleanupAction'))+'</button><p>'+esc(t('cleanBlocked'))+'</p></div>'}
-function render(){translate();renderSidebar();document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});el('content').innerHTML=tab==='partitions'?partitions():tab==='analysis'?analysis():cleanup();el('content').querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{const p=current()?.partitions.find(p=>p.device===b.dataset.part);if(p)choosePart(p)});if(el('scan'))el('scan').onclick=()=>runScan('');if(el('workspace-mode'))el('workspace-mode').onclick=()=>{personalMode=true;scan=null;runScan('')};if(el('edit-mode'))el('edit-mode').onclick=()=>{editMode=!editMode;resizePreview=null;render()};if(tab==='partitions')bindResize();document.querySelectorAll('[data-operation]').forEach(b=>b.onclick=()=>b.dataset.operation==='resize'&&!editMode?showResize():operationDialog(b.dataset.operation,b.dataset.operation==='resize'?resizePreview?.length:null));if(tab==='analysis'&&scan)bindRadial();if(el('clean-scan'))el('clean-scan').onclick=runClean;el('status').textContent=state==='loading'?t('loading'):state==='error'?t('error'):!backend?t('limited'):scanError?t('scanError'):notice}
+function render(){globalEventBus.emit('discos:view');translate();renderSidebar();document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab))});el('content').innerHTML=tab==='partitions'?partitions():tab==='analysis'?analysis():cleanup();el('content').querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{const p=current()?.partitions.find(p=>p.device===b.dataset.part);if(p)choosePart(p)});if(el('scan'))el('scan').onclick=()=>runScan('');if(el('workspace-mode'))el('workspace-mode').onclick=()=>{personalMode=true;scan=null;runScan('')};if(el('edit-mode'))el('edit-mode').onclick=()=>{editMode=!editMode;resizePreview=null;render()};if(tab==='partitions')bindResize();document.querySelectorAll('[data-operation]').forEach(b=>b.onclick=()=>b.dataset.operation==='resize'&&!editMode?showResize():operationDialog(b.dataset.operation,b.dataset.operation==='resize'?resizePreview?.length:null));if(tab==='analysis'&&scan)bindRadial();if(el('clean-scan'))el('clean-scan').onclick=runClean;el('status').textContent=state==='loading'?t('loading'):state==='error'?t('error'):!backend?t('limited'):scanError?t('scanError'):notice}
 async function json(url){const r=await fetch(url,{credentials:'include',cache:'no-store'});if(!r.ok)throw Error(String(r.status));return r.json()}
 async function load(){state='loading';try{const results=await Promise.allSettled([json(API+'/inventory'),json(ORIGIN+'/api/volumes'),json(ORIGIN+'/api/partition-admin/capabilities')]);writeCap=results[2].status==='fulfilled'?results[2].value:null;backend=results[0].status==='fulfilled';disks=backend?results[0].value.disks:[];if(results[1].status==='fulfilled')merge(results[1].value);if(!backend&&results[1].status!=='fulfilled')throw Error();const match=disks.find(d=>d.partitions.some(p=>p.device===selected));if(match)selectedDisk=match.device;else if(disks.length){const d=disks.find(d=>d.system)||disks[0];selectedDisk=d.device;selected=d.partitions.find(p=>p.mount)?.device||d.partitions[0]?.device||''}state='ready'}catch{state='error'}render()}
 async function runScan(path=''){if(busy)return;const device=selected;busy=true;scanError=false;fileQuery='';render();try{const result=await json((personalMode?ORIGIN+'/api/apps/service-workspace.files/analysis':API+'/analysis/'+encodeURIComponent(device))+'?'+new URLSearchParams({path}));if(device===selected){scan=result;scanPath=path}}catch{scanError=true}finally{busy=false;render()}}
@@ -174,7 +175,20 @@ el('refresh').onclick=load;document.querySelectorAll('[data-tab]').forEach(b=>b.
 el('language').onchange=()=>{override=el('language').value;language=override||systemLang;parent.postMessage({type:'paje:locale-override',locale:override},ORIGIN);render()};
 window.addEventListener('storage',e=>{if(e.key==='paje.discos.selection'){selected=requested();tab='partitions';load()}});
 window.addEventListener('message',e=>{if(e.source!==parent||e.origin!==ORIGIN)return;if(e.data?.type==='paje:tema'&&['dark','light'].includes(e.data.theme)){document.documentElement.dataset.theme=e.data.theme;return}if(e.data?.type==='paje:locale'){systemLang=translations[e.data.locale]?e.data.locale:'pt-BR';override=translations[e.data.override]?e.data.override:'';language=override||systemLang;render()}});
-parent.postMessage({type:'paje:locale-request'},ORIGIN);render();load();
+parent.postMessage({type:'paje:locale-request'},ORIGIN);render();load().then(()=>{
+  globalEventBus.shareView?.({
+    changed:'discos:view',
+    read:()=>({tab,device:current()?.device||'',partition:selected||''}),
+    apply:view=>{
+      if(!['partitions','analysis','cleanup'].includes(view.tab)||busy)return;
+      const disk=disks.find(d=>d.device===view.device);
+      if(disk&&disk!==current())chooseDisk(disk);
+      if(disk?.partitions.some(p=>p.device===view.partition))selected=view.partition;
+      tab=view.tab;
+      render();
+    }
+  });
+});
 
 window.addEventListener('message',event=>{
  if(event.source!==parent||event.origin!=='http://127.0.0.1:8000'||event.data?.type!=='paje:menu-action')return;
